@@ -1043,6 +1043,8 @@ const Detector = (() => {
       const s = this.dirSign;
       const M = o.camM || (s > 0 ? [[0, 0, -1], [1, 0, 0], [0, -1, 0]] : [[0, 0, 1], [-1, 0, 0], [0, -1, 0]]);
       const vw = M3.apply(M, vc);
+      // 매트 기준 자세: 매트로는 타깃 방향의 앞/뒤를 알 수 없음 → 공이 실제로 간 쪽을 앞으로
+      if (o.camM && o.camFlip && vw[1] < 0) { vw[0] = -vw[0]; vw[1] = -vw[1]; }
       const speed = Math.hypot(vw[0], vw[1], vw[2]);
       const vla = Math.atan2(vw[2], Math.hypot(vw[0], vw[1])) * 180 / Math.PI;
       let hla = Math.atan2(vw[0], vw[1]) * 180 / Math.PI;

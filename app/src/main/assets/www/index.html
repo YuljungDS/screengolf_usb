@@ -70,7 +70,7 @@ h3{font-size:13px;margin:14px 0 6px;color:var(--acc2)}
 </style>
 </head>
 <body>
-<header><h1>⛳ 폰 스크린골프 <b>Tracker</b> <span style="font-size:10px;font-weight:600;color:var(--mut,#8aa);margin-left:4px">v0.15</span> <span id="appBadge" style="display:none;font-size:10px;font-weight:600;color:#0b1510;background:var(--acc2);padding:2px 6px;border-radius:6px;vertical-align:middle">APP</span></h1><span id="chip">대기</span></header>
+<header><h1>⛳ 폰 스크린골프 <b>Tracker</b> <span style="font-size:10px;font-weight:600;color:var(--mut,#8aa);margin-left:4px">v0.16</span> <span id="appBadge" style="display:none;font-size:10px;font-weight:600;color:#0b1510;background:var(--acc2);padding:2px 6px;border-radius:6px;vertical-align:middle">APP</span></h1><span id="chip">대기</span></header>
 <div class="wrap">
   <div id="stage">
     <canvas id="field"></canvas>
@@ -99,7 +99,7 @@ h3{font-size:13px;margin:14px 0 6px;color:var(--acc2)}
       <div class="row" style="font-size:12px;color:var(--mute)"><span id="camInfo"></span><button class="ghost" id="camReset" style="margin-left:auto;padding:6px 10px">공 다시 찾기</button></div>
       <div class="note" style="margin:6px 0"><b>공 인식</b> — 정해진 거리(0.3~0.5m)에서의 골프공 크기, 윤곽이 원인지, 구 특유의 명암이 있는지로 공을 고릅니다. 흰 종이·매트 흰 줄·큰 흰 원은 무시합니다. <b>처음 한 번 미리보기에서 공을 탭</b>하면 실제 공 크기를 학습해 더 정확해집니다.</div>
       <div class="row"><label style="min-width:auto">클럽</label><select id="sClub"><option value="auto">자동 (티 위 → 드라이버 · 지면 → 7번 아이언)</option><option value="driver">드라이버</option><option value="wood3">3번 우드</option><option value="iron7">7번 아이언</option><option value="pw">피칭웨지</option></select></div>
-      <div class="row"><button class="ghost" id="calBtn">📐 카메라 각도 보정</button><button class="ghost" id="snapBtn">📷 화면 저장</button><span id="poseInfo" style="font-size:12px;color:var(--mute)"></span></div>
+      <div class="row"><button class="ghost" id="matBtn">📐 매트로 각도 맞추기</button><button class="ghost" id="matSwap" style="display:none">↻ 90° 바꾸기</button><button class="ghost" id="calBtn">⚾⚾ 두 공 보정</button><button class="ghost" id="snapBtn">📷 화면 저장</button><span id="poseInfo" style="font-size:12px;color:var(--mute)"></span></div>
       <div class="note"><b>설치</b> — 카메라는 측면·비스듬·공 뒤(후방) 어디든 됩니다. 측면이 가장 정확하고, 후방은 공이 멀어지며 작아지는 크기로 거리를 재므로 조금 덜 정확합니다. 공 지름이 화면에서 60px 이상 보이게 가까이(0.4~0.8m) 두세요.<br>
       <b>📐 각도 보정(측면이 아니면 필수)</b> — 카메라를 고정한 뒤, 타격 위치와 그 앞 1~2m(타깃 방향)에 공을 <b>하나씩 바닥에</b> 놓고 [카메라 각도 보정] → ① 타격 위치 공 → ② 앞쪽 공 순서로 탭하세요. 카메라를 옮기면 다시 보정합니다. (설정의 '카메라↔공 거리'는 ① 공까지의 직선거리)<br>
       <b>클럽 자동</b> — 공 아래에 티가 보이면 드라이버, 바닥에 놓인 공이면 7번 아이언으로 계산합니다(스핀 측정 실패 시 기본 스핀·스핀 탐색 범위에 사용).<br><b>스핀 측정(딤플)</b> — 공 표면의 딤플·로고 무늬가 프레임마다 어떻게 돌았는지로 3축 회전(백·사이드·라이플)을 계산합니다. 조건: <b>공 지름이 화면에서 60px 이상</b>(카메라를 가까이), <b>노출을 짧게</b>(밝은 조명), 그리고 <b>fps가 높을수록</b> 큰 스핀까지 측정됩니다(대략 fps×12 rpm까지, 예: 500fps → 6000rpm). 딤플이 잘 안 보이면 공에 검은 점·선을 몇 개 그리면 훨씬 안정적입니다.</div>
@@ -131,11 +131,11 @@ h3{font-size:13px;margin:14px 0 6px;color:var(--acc2)}
       <h3>골퍼</h3>
       <div class="row"><label>타석</label><select id="sHand"><option value="R">오른손잡이</option><option value="L">왼손잡이</option></select></div>
       <h3>카메라 위치·각도</h3>
-      <div class="row"><label>각도 방식</label><select id="sCamMode"><option value="side">측면 자동 (공이 화면 가로로 지나감)</option><option value="calib">두 공 보정값 사용</option><option value="manual">직접 입력</option></select></div>
+      <div class="row"><label>각도 방식</label><select id="sCamMode"><option value="side">측면 자동 (공이 화면 가로로 지나감)</option><option value="mat">매트 기준 자동 (매트 테두리로 각도 계산)</option><option value="calib">두 공 보정값 사용</option><option value="manual">직접 입력</option></select></div>
       <div class="presets"><button data-pose="-90,0">측면 (공이 → 로)</button><button data-pose="90,0">측면 (공이 ← 로)</button><button data-pose="-45,5">비스듬 뒤 (→)</button><button data-pose="0,10">공 뒤 (후방)</button></div>
       <div class="row"><label>방위 φ (°)</label><input type="number" id="sPhi" value="-90" step="1" min="-180" max="180"><span style="font-size:12px;color:var(--mute)">카메라가 바라보는 방향: 0=타깃 쪽(후방), −90=왼쪽을 봄(공이 →), +90=오른쪽을 봄(공이 ←)</span></div>
       <div class="row"><label>숙임 (°)</label><input type="number" id="sPitch" value="0" step="1" min="-45" max="60"><label style="min-width:auto">기울기 (°)</label><input type="number" id="sRoll" value="0" step="1" min="-30" max="30"></div>
-      <input type="hidden" id="sCalM" value="">
+      <input type="hidden" id="sCalM" value=""><input type="hidden" id="sMatM" value="">
       <h3>카메라 · 검출</h3>
       <div class="row"><label>학습형 공 판별기</label><select id="sNet"><option value="1">사용 (권장)</option><option value="0">끄기</option></select></div>
       <div class="row"><label>진단 표시</label><select id="sDiag"><option value="1">켜기 — 공이 아닌 후보와 이유 표시</option><option value="0">끄기</option></select></div>
@@ -628,6 +628,268 @@ const SpinTex = (() => {
   }
 
   return { crop, estimate, rotm, viewRot, mv };
+})();
+
+</script>
+<script>
+// ===== 매트로 카메라 각도 추정 =====
+// 실외 타석 매트는 직사각형 → 테두리는 바닥 위 직선 두 묶음(타깃 방향 ∥, 옆 방향 ∥).
+// 같은 묶음의 직선은 화면에서 한 점(소실점)으로 모임 → 소실점 방향 = 그 묶음의 3D 방향(카메라 좌표).
+//  · 두 묶음이 다 보이면: 바닥 법선 = 두 방향의 외적 → 방위·숙임·기울기 모두 결정(초점거리도 검산)
+//  · 한 묶음만 보이면: 카메라 가로축이 수평(기울기 0)이라고 보고 결정
+// 매트 크기는 몰라도 됨(직사각형이기만 하면 됨).
+const MatPose = (() => {
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const norm = a => { const n = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
+
+  // 1) 직선 찾기: 그래디언트 방향을 이용한 허프(ρ,θ) → 봉우리 → 실제로 이어진 선분 길이 측정
+  function lines(f, opts = {}) {
+    const sc = Math.max(1, Math.round(f.w / 320));
+    const w = Math.floor(f.w / sc), h = Math.floor(f.h / sc), g = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0; for (let dy = 0; dy < sc; dy++) for (let dx = 0; dx < sc; dx++) s += f.gray[(y * sc + dy) * f.w + x * sc + dx];
+      g[y * w + x] = s / (sc * sc);
+    }
+    // 잔디 결 같은 잔무늬를 줄이려고 5×5 평균 두 번
+    const blur = (a) => {
+      const t = new Float32Array(w * h), o = new Float32Array(w * h), R = 2;
+      for (let y = 0; y < h; y++) { let acc = 0; for (let x = -R; x <= R; x++) acc += a[y * w + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { t[y * w + x] = acc / (2 * R + 1); acc += a[y * w + Math.min(w - 1, x + R + 1)] - a[y * w + Math.max(0, x - R)]; } }
+      for (let x = 0; x < w; x++) { let acc = 0; for (let y = -R; y <= R; y++) acc += t[Math.min(h - 1, Math.max(0, y)) * w + x]; for (let y = 0; y < h; y++) { o[y * w + x] = acc / (2 * R + 1); acc += t[Math.min(h - 1, y + R + 1) * w + x] - t[Math.max(0, y - R) * w + x]; } }
+      return o;
+    };
+    const b = blur(blur(g));
+    const mag = new Float32Array(w * h), ang = new Float32Array(w * h);
+    const hist = new Uint32Array(256);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = b[i + 1] - b[i - 1], gy = b[i + w] - b[i - w];
+      const m = Math.hypot(gx, gy); mag[i] = m; ang[i] = Math.atan2(gy, gx);
+      hist[Math.min(255, m * 4 | 0)]++;
+    }
+    let acc = 0, T = 2; const tot = (w - 2) * (h - 2);
+    for (let k = 255; k >= 0; k--) { acc += hist[k]; if (acc >= tot * 0.1) { T = Math.max(1.5, k / 4); break; } }
+    const NT = 180, D = Math.ceil(Math.hypot(w, h)), A = new Float32Array(NT * (2 * D + 1));
+    const ex = [], ey = [], et = [];
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x, m = mag[i]; if (m < T) continue;
+      // 그래디언트 방향 이웃보다 작으면 건너뜀(가는 경계)
+      const ux = Math.round(Math.cos(ang[i])), uy = Math.round(Math.sin(ang[i]));
+      if (mag[i + uy * w + ux] > m || mag[i - uy * w - ux] > m) continue;
+      let th = ang[i]; if (th < 0) th += Math.PI; // 직선 법선 방향 = 그래디언트 방향
+      ex.push(x); ey.push(y); et.push(th);
+      const k0 = Math.round(th / Math.PI * NT);
+      for (let dk = -3; dk <= 3; dk++) {
+        let k = k0 + dk, flip = 1; if (k < 0) { k += NT; flip = -1; } if (k >= NT) { k -= NT; flip = -1; }
+        const t = k / NT * Math.PI, rho = flip * (x * Math.cos(t) + y * Math.sin(t));
+        A[k * (2 * D + 1) + Math.round(rho) + D] += Math.min(1, m / (3 * T));
+      }
+    }
+    // 봉우리(겹치지 않게)
+    const peaks = [];
+    for (let k = 0; k < NT; k++) for (let r = 1; r < 2 * D; r++) { const v = A[k * (2 * D + 1) + r]; if (v > Math.min(w, h) * 0.12) peaks.push([v, k, r - D]); }
+    peaks.sort((p, q) => q[0] - p[0]);
+    const chosen = [];
+    for (const [v, k, rho] of peaks) {
+      if (chosen.length >= 24) break;
+      const t = k / NT * Math.PI;
+      if (chosen.some(c => { let dt = Math.abs(c.t - t); dt = Math.min(dt, Math.PI - dt); return dt < 0.06 && Math.abs(c.rho - rho * (Math.abs(c.t - t) > Math.PI / 2 ? -1 : 1)) < 8; })) continue;
+      chosen.push({ t, rho, v });
+    }
+    // 각 직선 위 경계점 → 가장 긴 연속 구간(틈 8px 허용)
+    const out = [];
+    for (const c of chosen) {
+      const nx = Math.cos(c.t), ny = Math.sin(c.t), dx = -ny, dy = nx;
+      const ss = [];
+      for (let j = 0; j < ex.length; j++) {
+        if (Math.abs(ex[j] * nx + ey[j] * ny - c.rho) > 1.6) continue;
+        let dt = Math.abs(et[j] - c.t); dt = Math.min(dt, Math.PI - dt); if (dt > 0.12) continue;
+        ss.push(ex[j] * dx + ey[j] * dy);
+      }
+      if (ss.length < 10) continue;
+      ss.sort((p, q) => p - q);
+      let best = [0, 0], s0 = ss[0], prev = ss[0], cnt = 1, bc = 0;
+      for (let j = 1; j <= ss.length; j++) {
+        if (j === ss.length || ss[j] - prev > 8) { if (prev - s0 > best[1] - best[0]) { best = [s0, prev]; bc = cnt; } if (j < ss.length) { s0 = ss[j]; cnt = 0; } }
+        if (j < ss.length) { prev = ss[j]; cnt++; }
+      }
+      const len = best[1] - best[0];
+      if (len < Math.min(w, h) * 0.18 || bc < len * 0.45) continue; // 짧거나 듬성듬성하면 버림
+      const p0 = [c.rho * nx + best[0] * dx, c.rho * ny + best[0] * dy], p1 = [c.rho * nx + best[1] * dx, c.rho * ny + best[1] * dy];
+      out.push({ a: [p0[0] * sc, p0[1] * sc], b: [p1[0] * sc, p1[1] * sc], len: len * sc, fill: bc / len });
+    }
+    return out;
+  }
+
+  // 2) 소실점 묶기(RANSAC): 직선 쌍의 교점 → 다른 직선들이 그 점을 향하는지(각도 2° 이내)
+  function homLine(L) { return cross([L.a[0], L.a[1], 1], [L.b[0], L.b[1], 1]); }
+  function towards(L, V) { // 직선 L이 소실점 V(동차)를 향하는 정도: 선분 방향과 '중점→V' 방향 사이 각
+    const mx = (L.a[0] + L.b[0]) / 2, my = (L.a[1] + L.b[1]) / 2, ldx = L.b[0] - L.a[0], ldy = L.b[1] - L.a[1];
+    const vx = V[0] - mx * V[2], vy = V[1] - my * V[2]; // V가 무한원점(V[2]=0)이면 방향 그대로
+    const c = Math.abs(ldx * vx + ldy * vy) / (Math.hypot(ldx, ldy) * Math.hypot(vx, vy) + 1e-12);
+    return Math.acos(Math.min(1, c));
+  }
+  function fitVP(Ls) { // 가중 최소제곱(동차): 각 직선 l·V=0
+    const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (const L of Ls) { const l = norm(homLine(L)), wgt = L.len; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M[i][j] += wgt * l[i] * l[j]; }
+    // 가장 작은 고유값의 고유벡터(거듭제곱법: (tr·I − M) 최대 고유벡터)
+    const tr = M[0][0] + M[1][1] + M[2][2], B = M.map((r, i) => r.map((v, j) => (i === j ? tr : 0) - v));
+    let v = [0.3, 0.5, 0.8];
+    for (let k = 0; k < 80; k++) { v = norm([dot(B[0], v), dot(B[1], v), dot(B[2], v)]); }
+    return v;
+  }
+  function vanish(Ls, tolDeg = 2) {
+    const tol = tolDeg * Math.PI / 180;
+    let best = null;
+    for (let i = 0; i < Ls.length; i++) for (let j = i + 1; j < Ls.length; j++) {
+      const V = cross(homLine(Ls[i]), homLine(Ls[j]));
+      if (Math.hypot(V[0], V[1], V[2]) < 1e-9) continue;
+      let sc = 0; const inl = [];
+      for (const L of Ls) if (towards(L, V) < tol) { sc += L.len; inl.push(L); }
+      if (inl.length >= 2 && (!best || sc > best.sc)) best = { sc, inl };
+    }
+    if (!best) return null;
+    const V = fitVP(best.inl);
+    return { V, lines: Ls.filter(L => towards(L, V) < tol * 1.5), score: best.sc };
+  }
+
+  // 3) 자세: 카메라 숙임·기울기 후보를 훑으며, 각 후보에서 모든 직선을 바닥 위 방향(각 α)으로 되돌림
+  //    → 직선들이 '서로 직각인 두 방향'에 가장 잘 모이는 후보 = 정답(매트 모서리 하나만 보여도 됨)
+  //    f: 초점거리(px), 주점 = 화면 중앙. opts.side: 측면 촬영(타깃 방향이 광축에 수직에 가까움, 기본 true)
+  function rotPR(pitch, roll) { // 카메라 좌표에서 본 위쪽(바닥 법선)
+    const p = pitch * Math.PI / 180, r = roll * Math.PI / 180;
+    // 숙임 p(아래로 +): 위쪽 = (0, −cos p, −sin p)... 카메라 y는 아래, z는 앞
+    const up0 = [0, -Math.cos(p), -Math.sin(p)];
+    // 기울기 r: 광축(z) 둘레 회전
+    return [up0[0] * Math.cos(r) - up0[1] * Math.sin(r), up0[0] * Math.sin(r) + up0[1] * Math.cos(r), up0[2]];
+  }
+  function lineAngles(Ls, up, fpx, cx, cy) {
+    // 지평선(화면) h = K^{-T} up
+    const h = [up[0] / fpx, up[1] / fpx, up[2] - (up[0] * cx + up[1] * cy) / fpx];
+    const hn = Math.hypot(h[0], h[1]);
+    const e1 = norm([1 - up[0] * up[0], -up[0] * up[1], -up[0] * up[2]]), e2 = cross(up, e1);
+    const out = [];
+    for (const L of Ls) {
+      // 바닥 직선은 지평선 아래(화면에서 −h 쪽이 아래가 되게 부호 맞춤). 지평선에 붙은 직선은 정보 없음
+      const da = (h[0] * L.a[0] + h[1] * L.a[1] + h[2]) / hn, db = (h[0] * L.b[0] + h[1] * L.b[1] + h[2]) / hn;
+      out.push(null);
+      // up이 위를 향하면 바닥은 h<0 쪽. 지평선에서 2° 이내(먼 경계·하늘선)는 바닥 방향 정보가 없어 제외
+      const mg = Math.max(4, fpx * 0.035);
+      if (!(da < -mg && db < -mg)) continue;
+      const V = cross(homLine(L), h);
+      const d = norm([V[0] - cx * V[2], V[1] - cy * V[2], fpx * V[2]]);
+      let al = Math.atan2(dot(d, e2), dot(d, e1)); if (al < 0) al += Math.PI; if (al >= Math.PI) al -= Math.PI;
+      out[out.length - 1] = { al, d, L };
+    }
+    return out;
+  }
+  function scoreHyp(A, tolR) {
+    // 두 직각 방향(α0, α0+90°)에 모이는 정도. α0 후보 = 각 직선의 α
+    let best = { s: -1 };
+    for (const c of A) {
+      if (!c) continue;
+      const a0 = c.al % (Math.PI / 2);
+      let s = 0, n1 = 0, n2 = 0;
+      for (const q of A) {
+        if (!q) continue;
+        let d = Math.abs(q.al - a0) % (Math.PI / 2); d = Math.min(d, Math.PI / 2 - d);
+        if (d < tolR) {
+          s += q.L.len * (1 - (d / tolR) ** 2);
+          let e = Math.abs(q.al - a0); e = Math.min(e, Math.PI - e);
+          if (e < Math.PI / 4) n1 += q.L.len; else n2 += q.L.len;
+        }
+      }
+      if (s > best.s) best = { s, a0, n1, n2 };
+    }
+    return best;
+  }
+  // 테두리가 3개 이상(한 방향에 2개 이상)이면 기울기까지 계산, 2개(모서리 하나)뿐이면 기울기 0으로(평평한 매트에 둔 카메라)
+  function estimate(f, opts = {}) {
+    if (opts.level != null) return estimate1(f, opts);
+    const free = estimate1(f, Object.assign({}, opts, { level: false }));
+    if (free.ok && free.two && free.tLines.length + free.lLines.length >= 3 && Math.min(free.tLines.length, free.lLines.length) >= 1) { free.mode = 'free'; return free; }
+    const lv = estimate1(f, Object.assign({}, opts, { level: true, lines: free.lines || opts.lines }));
+    lv.mode = 'level';
+    return lv.ok ? lv : free;
+  }
+  function estimate1(f, opts = {}) {
+    const W = f.w, H = f.h, cx = W / 2, cy = H / 2;
+    let fpx = opts.fpx || W * 0.785;
+    let all = (opts.lines || lines(f)).filter(L => {
+      if (opts.ball) { const b = opts.ball, mx = (L.a[0] + L.b[0]) / 2, my = (L.a[1] + L.b[1]) / 2; if (Math.hypot(mx - b.cx, my - b.cy) < b.r * 1.5 && L.len < b.r * 6) return false; }
+      return true;
+    });
+    if (all.length < 1) return { ok: false, why: '매트 테두리 직선을 찾지 못함', lines: all };
+    const tolR = 1.5 * Math.PI / 180, total = all.reduce((s, L) => s + L.len, 0);
+    const rollPen = opts.rollPen == null ? 0.004 : opts.rollPen;
+    let best = null;
+    const tryH = (pitch, roll) => {
+      const up = rotPR(pitch, roll), A = lineAngles(all, up, fpx, cx, cy), sc = scoreHyp(A, tolR);
+      if (sc.s < 0) return;
+      const two = sc.n1 > 0 && sc.n2 > 0;
+      const v = sc.s * (two ? 1 : 0.5) - total * rollPen * Math.abs(roll);
+      if (!best || v > best.v) best = { v, pitch, roll, up, A, sc, two };
+    };
+    const level = opts.level === true; // true면 기울기 0 고정(기본은 기울기도 추정, 작은 기울기 선호)
+    const RR = level ? [0] : (() => { const a = []; for (let r = -10; r <= 10; r += 1) a.push(r); return a; })();
+    for (let p = -15; p <= 70; p += 0.5) for (const r of RR) tryH(p, r);
+    if (!best) return { ok: false, why: '바닥 위 직선이 없음(모두 지평선 위)', lines: all };
+    // 정밀화: 거친 탐색에서 모인 직선들로 '직각 오차 제곱합'을 연속 최소화(숙임, 기울기)
+    if (best.two) {
+      const inl = best.A.map((q, i) => q ? i : -1).filter(i => i >= 0 && (() => { const q = best.A[i]; let d = Math.abs(q.al - best.sc.a0) % (Math.PI / 2); d = Math.min(d, Math.PI / 2 - d); return d < tolR; })()).map(i => all[i]);
+      const J = (p, r) => {
+        const A = lineAngles(inl, rotPR(p, r), fpx, cx, cy); let sx = 0, sy = 0, sw = 0;
+        for (const q of A) { if (!q) return 1e9; sx += q.L.len * Math.cos(4 * q.al); sy += q.L.len * Math.sin(4 * q.al); sw += q.L.len; }
+        const a0 = Math.atan2(sy, sx) / 4; let e = 0;
+        for (const q of A) { let d = Math.abs(q.al - a0) % (Math.PI / 2); d = Math.min(d, Math.PI / 2 - d); e += q.L.len * d * d; }
+        return e / sw + (level ? 0 : 1e-6 * r * r);
+      };
+      let p = best.pitch, r = best.roll, step = 0.5, cur = J(p, r);
+      for (let it = 0; it < 200 && step > 0.002; it++) {
+        let moved = false;
+        for (const [dp, dr] of level ? [[step, 0], [-step, 0]] : [[step, 0], [-step, 0], [0, step], [0, -step]]) { const v = J(p + dp, r + dr); if (v < cur) { cur = v; p += dp; r += dr; moved = true; break; } }
+        if (!moved) step /= 2;
+      }
+      const keep = best; best = null; tryH(p, r); if (!best || !best.two) best = keep;
+    }
+    // 한 방향 직선뿐이면 숙임·기울기를 정할 수 없음 → 설정의 숙임(opts.pitch)과 기울기 0으로
+    if (!best.two) {
+      best = null;
+      const p0 = opts.pitch || 0;
+      tryH(p0, 0);
+      if (!best) return { ok: false, why: '매트 테두리가 한 방향만 보이고, 바닥 위 직선이 없음', lines: all };
+    }
+    const { up, A, sc } = best;
+    const e1 = norm([1 - up[0] * up[0], -up[0] * up[1], -up[0] * up[2]]), e2 = cross(up, e1);
+    const dirA = a => norm([0, 1, 2].map(i => e1[i] * Math.cos(a) + e2[i] * Math.sin(a)));
+    const dA = dirA(sc.a0), dB = dirA(sc.a0 + Math.PI / 2);
+    const fam = (a) => A.filter(q => q).filter(q => { let d = Math.abs(q.al - a); d = Math.min(d, Math.PI - d); return d < tolR; }).map(q => q.L);
+    let linesA = fam(sc.a0), linesB = fam(sc.a0 + Math.PI / 2);
+    // 어느 방향이 타깃? 측면 촬영이면 광축(z)에 더 수직인 방향, 후방이면 반대
+    const side = opts.side !== false;
+    let dT = dA, tLines = linesA, lLines = linesB;
+    if ((side && Math.abs(dB[2]) < Math.abs(dA[2])) || (!side && Math.abs(dB[2]) > Math.abs(dA[2]))) { dT = dB; tLines = linesB; lLines = linesA; }
+    if (dT[0] < 0 || (Math.abs(dT[0]) < 1e-6 && dT[2] < 0)) dT = dT.map(v => -v); // 기본: 화면 오른쪽으로 진행(샷 때 실제 방향으로 맞춤)
+    const right = cross(dT, up);
+    const M = [right, dT, up]; // 행 = 월드 축(x 오른쪽, y 타깃, z 위)의 카메라 좌표 → world = M·cam
+    const zc = [M[0][2], M[1][2], M[2][2]], xc = [M[0][0], M[1][0], M[2][0]];
+    const phi = Math.atan2(zc[0], zc[1]) * 180 / Math.PI, pitch = -Math.asin(Math.max(-1, Math.min(1, zc[2]))) * 180 / Math.PI;
+    const roll = -Math.asin(Math.max(-1, Math.min(1, xc[2]))) * 180 / Math.PI; // camPose와 같은 부호
+    const lenT = tLines.reduce((s, L) => s + L.len, 0), lenL = lLines.reduce((s, L) => s + L.len, 0);
+    const conf = Math.min(1, (lenT + lenL) / (0.8 * Math.max(W, H))) * (best.two ? 1 : 0.5);
+    const vpT = [fpx * dT[0] + cx * dT[2], fpx * dT[1] + cy * dT[2], dT[2]];
+    return { ok: true, M, phi, pitch, roll, fpx, two: best.two, conf, tLines, lLines, lines: all, vpT };
+  }
+
+  // 공(화면 bx,by)을 지나 타깃 방향으로 가는 기준선(화면 선분, 화면 끝까지)
+  function targetLine(est, bx, by, W, H) {
+    const V = est.vpT; let dx, dy;
+    if (Math.abs(V[2]) < 1e-9) { dx = V[0]; dy = V[1]; } else { dx = V[0] / V[2] - bx; dy = V[1] / V[2] - by; if (V[2] < 0) { dx = -dx; dy = -dy; } }
+    const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+    const T = Math.hypot(W, H);
+    return [[bx - dx * T, by - dy * T], [bx + dx * T, by + dy * T]];
+  }
+  return { lines, vanish, estimate, targetLine };
 })();
 
 </script>
@@ -2106,6 +2368,8 @@ const Detector = (() => {
       const s = this.dirSign;
       const M = o.camM || (s > 0 ? [[0, 0, -1], [1, 0, 0], [0, -1, 0]] : [[0, 0, 1], [-1, 0, 0], [0, -1, 0]]);
       const vw = M3.apply(M, vc);
+      // 매트 기준 자세: 매트로는 타깃 방향의 앞/뒤를 알 수 없음 → 공이 실제로 간 쪽을 앞으로
+      if (o.camM && o.camFlip && vw[1] < 0) { vw[0] = -vw[0]; vw[1] = -vw[1]; }
       const speed = Math.hypot(vw[0], vw[1], vw[2]);
       const vla = Math.atan2(vw[2], Math.hypot(vw[0], vw[1])) * 180 / Math.PI;
       let hla = Math.atan2(vw[0], vw[1]) * 180 / Math.PI;
@@ -2186,7 +2450,7 @@ const Detector = (() => {
   const YD = 0.9144;
 
   // ---------- 설정 ----------
-  const SKEYS = ['sNet', 'sDiag', 'sFov', 'sKf', 'sClub', 'sCamMode', 'sPhi', 'sPitch', 'sRoll', 'sCalM', 'sHand', 'sSpinMode', 'sDist', 'sDir', 'sThr', 'sDiff', 'sDepth', 'sProc', 'sTsFix', 'sCal', 'sDefSpin', 'sSurf', 'sWind', 'sWindDir', 'sAlt', 'sTemp', 'sUnit', 'sExp', 'sGain', 'sShutter'];
+  const SKEYS = ['sNet', 'sDiag', 'sFov', 'sKf', 'sClub', 'sCamMode', 'sPhi', 'sPitch', 'sRoll', 'sCalM', 'sMatM', 'sHand', 'sSpinMode', 'sDist', 'sDir', 'sThr', 'sDiff', 'sDepth', 'sProc', 'sTsFix', 'sCal', 'sDefSpin', 'sSurf', 'sWind', 'sWindDir', 'sAlt', 'sTemp', 'sUnit', 'sExp', 'sGain', 'sShutter'];
   try { const saved = JSON.parse(localStorage.getItem('psg-settings') || '{}'); for (const k of SKEYS) if (saved[k] != null) $(k).value = saved[k]; } catch (e) { }
   const S = () => ({
     hand: $('sHand').value, spinMode: $('sSpinMode').value, club: $('sClub').value,
@@ -2706,6 +2970,7 @@ const Detector = (() => {
     o.useNet = s.useNet; o.netTemplates = templates.length ? templates : null; o.kLearned = s.kf > 0;
     o.sizeTol = s.kf > 0 ? [0.7, 1.45] : [0.4, 3.0];
     // 노출 고정: 카메라가 실제로 보고한 노출 시간을 써야 속도가 맞음(요청값과 다를 수 있음)
+    o.camFlip = s.camMode === 'mat';
     o.expTime = s.exp !== 'auto' && EXP.ok && EXP.mode === 'manual' ? EXP.time : 0;
     o.tRow = s.shutter === 'global' ? 0 : tRowLearned(); // 글로벌 셔터(OV9281 등): 모든 행을 동시에 찍음
     o.clubMax = s.club === 'auto' ? { tee: CLUBS.driver.maxRpm, ground: CLUBS.iron7.maxRpm } : { tee: CLUBS[s.club].maxRpm, ground: CLUBS[s.club].maxRpm };
@@ -2718,12 +2983,14 @@ const Detector = (() => {
     const s = S();
     if (s.camMode === 'calib') { try { const M = JSON.parse(s.calM); if (Array.isArray(M) && M.length === 3) return M; } catch (e) { } return null; }
     if (s.camMode === 'manual') return Detector.camPose(s.phi, s.pitch, s.roll);
+    if (s.camMode === 'mat') { try { const M = JSON.parse($('sMatM').value); if (Array.isArray(M) && M.length === 3) return M; } catch (e) { } return null; }
     return null;
   }
   function poseText() {
     const s = S();
     if (s.camMode === 'calib') { const M = camMatrix(); if (!M) return '보정값 없음 → 측면 자동'; const z = [M[0][2], M[1][2], M[2][2]]; return `보정됨: 방위 ${(Math.atan2(z[0], z[1]) * 180 / Math.PI).toFixed(0)}°, 숙임 ${(-Math.asin(z[2]) * 180 / Math.PI).toFixed(0)}°`; }
     if (s.camMode === 'manual') return `직접 입력: 방위 ${s.phi}°, 숙임 ${s.pitch}°, 기울기 ${s.roll}°`;
+    if (s.camMode === 'mat') { const M = camMatrix(); if (!M) return '매트 기준: 아직 계산 안 됨 → 측면 자동'; const z = [M[0][2], M[1][2], M[2][2]], x = [M[0][0], M[1][0], M[2][0]]; return `매트 기준: 방위 ${(Math.atan2(z[0], z[1]) * 180 / Math.PI).toFixed(0)}°, 숙임 ${(-Math.asin(z[2]) * 180 / Math.PI).toFixed(0)}°, 기울기 ${(-Math.asin(x[2]) * 180 / Math.PI).toFixed(1)}°${MAT.est ? ` (${MAT.est.mode === 'free' ? '테두리 3개 이상' : '모서리·기울기 0 가정'}, 신뢰 ${(MAT.est.conf * 100).toFixed(0)}%)` : ''}`; }
     return '측면 자동 (공이 화면 가로로 지나가는 위치)';
   }
 
@@ -2735,6 +3002,7 @@ const Detector = (() => {
     if (out.cand && out.state === 'search') { c.strokeStyle = '#ffe45c'; c.beginPath(); c.arc(out.cand.cx, out.cand.cy, out.cand.r + 3, 0, 7); c.stroke(); }
     if (out.rest) { c.strokeStyle = out.state === 'ready' ? '#5fd39a' : 'rgba(95,211,154,.5)'; c.beginPath(); c.arc(out.rest.cx, out.rest.cy, out.rest.r + 4, 0, 7); c.stroke(); }
     for (const p of out.track || []) { c.strokeStyle = p.mk ? '#ff6b6b' : '#ffb454'; c.beginPath(); c.arc(p.u, p.v, p.r, 0, 7); c.stroke(); }
+    if (cnv.id === 'preview') matDraw(c, out);
     const dd = (cnv.id === 'preview' ? camDet : vidDet);
     if (out.state === 'search' && dd && S().diag) { // 진단: 공 후보에서 탈락한 이유
       c.font = '10px sans-serif'; c.lineWidth = 1;
@@ -2846,7 +3114,7 @@ const Detector = (() => {
       const f = camProc.grab(src, sw, sh); f.t = t; camLast = f;
       if (CAL.on) { overlay($('preview'), camProc, { state: '보정', track: [], thr: 0, msg: CAL.msg }, $('camMsg')); return; }
       const out = camDet.process(f);
-      learnSize(camDet);
+      learnSize(camDet); matAuto(f, out);
       n++;
       if (n % 2 === 0 || out.state === 'track') overlay($('preview'), camProc, out, $('camMsg'));
       const now = performance.now();
@@ -2929,6 +3197,52 @@ const Detector = (() => {
   // ---------- 카메라 각도 보정 (두 공) ----------
   // ① 타격 위치의 공, ② 타깃 방향으로 1~2m 앞에 놓은 공(둘 다 바닥에)을 차례로 탭 → 두 공의 3D 위치로 타깃 방향·카메라 숙임 계산
   let camLast = null;
+  // ---------- 매트로 카메라 각도 맞추기 ----------
+  // 매트 테두리 직선 → 바닥 위 서로 직각인 두 방향 → 카메라 방위·숙임·기울기. 공을 지나는 예상 출발선을 화면에 그림
+  const MAT = { est: null, lockT: null };
+  function matRun(f, ball, manual) {
+    if (!f) return null;
+    const k = camDet ? camDet.o.kFocal : (+$('sKf').value || 0.785);
+    const est = MatPose.estimate(f, { fpx: k * f.w, ball, side: true, pitch: S().pitch });
+    if (!est.ok || est.conf < 0.45) {
+      if (manual) $('camMsg').textContent = `매트 테두리로 각도를 계산하지 못했습니다: ${est.ok ? '테두리가 너무 짧거나 적음' : est.why} — 카메라를 15cm 이상 높이고 약간 내려다보게 해서 매트 모서리·테두리가 보이게 하세요`;
+      if (manual) MAT.est = est.ok ? null : null;
+      return null;
+    }
+    MAT.est = est; MAT.ball = ball ? { cx: ball.cx, cy: ball.cy } : null; MAT.w = f.w; MAT.h = f.h;
+    $('sMatM').value = JSON.stringify(est.M.map(r => r.map(x => +x.toFixed(5)))); $('sMatM').dispatchEvent(new Event('change'));
+    if (manual && $('sCamMode').value !== 'mat') { $('sCamMode').value = 'mat'; $('sCamMode').dispatchEvent(new Event('change')); }
+    detOpts(); $('poseInfo').textContent = poseText(); $('matSwap').style.display = '';
+    if (manual) $('camMsg').textContent = `매트로 각도 계산: 방위 ${est.phi.toFixed(0)}°(−90=측면·0=후방), 숙임 ${est.pitch.toFixed(0)}°, 기울기 ${est.roll.toFixed(1)}° — 초록 점선이 공이 나갈 기준선입니다. 방향이 90° 틀리면 '90° 바꾸기'`;
+    return est;
+  }
+  // 공을 새로 잡을 때마다(매트 기준 모드) 다시 계산 — 카메라를 옮겨도 따라감
+  function matAuto(f, out) {
+    if (S().camMode !== 'mat' || out.state !== 'ready' || !out.rest || MAT.lockT === out.rest.t) return;
+    MAT.lockT = out.rest.t;
+    matRun(f, out.rest, false);
+  }
+  $('matBtn').onclick = () => { const b = camDet && camDet.rest && camDet.state !== 'search' ? camDet.rest : null; matRun(camLast, b, true); };
+  $('matSwap').onclick = () => {
+    // 타깃 방향 ↔ 옆 방향(90° 회전): 새 타깃 = 옛 오른쪽
+    let M; try { M = JSON.parse($('sMatM').value); } catch (e) { return; }
+    const [rt, tg, up] = M, nt = rt, nr = [nt[1] * up[2] - nt[2] * up[1], nt[2] * up[0] - nt[0] * up[2], nt[0] * up[1] - nt[1] * up[0]];
+    $('sMatM').value = JSON.stringify([nr, nt, up]); $('sMatM').dispatchEvent(new Event('change'));
+    if (MAT.est) { const t = MAT.est.tLines; MAT.est.tLines = MAT.est.lLines; MAT.est.lLines = t; MAT.est.vpT = [MAT.est.fpx * nt[0] + MAT.w / 2 * nt[2], MAT.est.fpx * nt[1] + MAT.h / 2 * nt[2], nt[2]]; }
+    detOpts(); $('poseInfo').textContent = poseText();
+  };
+  function matDraw(c, out) {
+    if (S().camMode !== 'mat' || !MAT.est) return;
+    const e = MAT.est;
+    c.lineWidth = 3;
+    for (const [ls, col] of [[e.tLines, '#ffe45c'], [e.lLines, '#7fd6ff']]) { c.strokeStyle = col; for (const L of ls) { c.beginPath(); c.moveTo(L.a[0], L.a[1]); c.lineTo(L.b[0], L.b[1]); c.stroke(); } }
+    const b = out && out.rest ? out.rest : MAT.ball;
+    if (b) {
+      const [p, q] = MatPose.targetLine(e, b.cx, b.cy, c.canvas.width, c.canvas.height);
+      c.strokeStyle = '#5fd39a'; c.lineWidth = 2; c.setLineDash([10, 6]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); c.setLineDash([]);
+    }
+  }
+
   const CAL = { on: false, pts: [], msg: '' };
   function calStart() {
     if (!camRun || !camLast) { camWarn('카메라를 먼저 시작하세요.'); return; }
@@ -3057,7 +3371,7 @@ const Detector = (() => {
     camLast = { gray, w, h, t };
     if (CAL.on) { camProc.put(gray, w, h); overlay($('preview'), camProc, { state: '보정', track: [], thr: 0, msg: CAL.msg }, $('camMsg')); return; }
     const out = camDet.process({ gray, w, h, t });
-    learnSize(camDet);
+    learnSize(camDet); matAuto(camLast, out);
     NATIVE.n++;
     if (NATIVE.n % 2 === 0 || out.state === 'track') { camProc.put(gray, w, h); overlay($('preview'), camProc, out, $('camMsg')); }
     const now = performance.now();

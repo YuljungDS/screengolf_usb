@@ -5,7 +5,7 @@
   const YD = 0.9144;
 
   // ---------- 설정 ----------
-  const SKEYS = ['sNet', 'sDiag', 'sFov', 'sKf', 'sClub', 'sCamMode', 'sPhi', 'sPitch', 'sRoll', 'sCalM', 'sHand', 'sSpinMode', 'sDist', 'sDir', 'sThr', 'sDiff', 'sDepth', 'sProc', 'sTsFix', 'sCal', 'sDefSpin', 'sSurf', 'sWind', 'sWindDir', 'sAlt', 'sTemp', 'sUnit', 'sExp', 'sGain', 'sShutter'];
+  const SKEYS = ['sNet', 'sDiag', 'sFov', 'sKf', 'sClub', 'sCamMode', 'sPhi', 'sPitch', 'sRoll', 'sCalM', 'sMatM', 'sHand', 'sSpinMode', 'sDist', 'sDir', 'sThr', 'sDiff', 'sDepth', 'sProc', 'sTsFix', 'sCal', 'sDefSpin', 'sSurf', 'sWind', 'sWindDir', 'sAlt', 'sTemp', 'sUnit', 'sExp', 'sGain', 'sShutter'];
   try { const saved = JSON.parse(localStorage.getItem('psg-settings') || '{}'); for (const k of SKEYS) if (saved[k] != null) $(k).value = saved[k]; } catch (e) { }
   const S = () => ({
     hand: $('sHand').value, spinMode: $('sSpinMode').value, club: $('sClub').value,
@@ -525,6 +525,7 @@
     o.useNet = s.useNet; o.netTemplates = templates.length ? templates : null; o.kLearned = s.kf > 0;
     o.sizeTol = s.kf > 0 ? [0.7, 1.45] : [0.4, 3.0];
     // 노출 고정: 카메라가 실제로 보고한 노출 시간을 써야 속도가 맞음(요청값과 다를 수 있음)
+    o.camFlip = s.camMode === 'mat';
     o.expTime = s.exp !== 'auto' && EXP.ok && EXP.mode === 'manual' ? EXP.time : 0;
     o.tRow = s.shutter === 'global' ? 0 : tRowLearned(); // 글로벌 셔터(OV9281 등): 모든 행을 동시에 찍음
     o.clubMax = s.club === 'auto' ? { tee: CLUBS.driver.maxRpm, ground: CLUBS.iron7.maxRpm } : { tee: CLUBS[s.club].maxRpm, ground: CLUBS[s.club].maxRpm };
@@ -537,12 +538,14 @@
     const s = S();
     if (s.camMode === 'calib') { try { const M = JSON.parse(s.calM); if (Array.isArray(M) && M.length === 3) return M; } catch (e) { } return null; }
     if (s.camMode === 'manual') return Detector.camPose(s.phi, s.pitch, s.roll);
+    if (s.camMode === 'mat') { try { const M = JSON.parse($('sMatM').value); if (Array.isArray(M) && M.length === 3) return M; } catch (e) { } return null; }
     return null;
   }
   function poseText() {
     const s = S();
     if (s.camMode === 'calib') { const M = camMatrix(); if (!M) return '보정값 없음 → 측면 자동'; const z = [M[0][2], M[1][2], M[2][2]]; return `보정됨: 방위 ${(Math.atan2(z[0], z[1]) * 180 / Math.PI).toFixed(0)}°, 숙임 ${(-Math.asin(z[2]) * 180 / Math.PI).toFixed(0)}°`; }
     if (s.camMode === 'manual') return `직접 입력: 방위 ${s.phi}°, 숙임 ${s.pitch}°, 기울기 ${s.roll}°`;
+    if (s.camMode === 'mat') { const M = camMatrix(); if (!M) return '매트 기준: 아직 계산 안 됨 → 측면 자동'; const z = [M[0][2], M[1][2], M[2][2]], x = [M[0][0], M[1][0], M[2][0]]; return `매트 기준: 방위 ${(Math.atan2(z[0], z[1]) * 180 / Math.PI).toFixed(0)}°, 숙임 ${(-Math.asin(z[2]) * 180 / Math.PI).toFixed(0)}°, 기울기 ${(-Math.asin(x[2]) * 180 / Math.PI).toFixed(1)}°${MAT.est ? ` (${MAT.est.mode === 'free' ? '테두리 3개 이상' : '모서리·기울기 0 가정'}, 신뢰 ${(MAT.est.conf * 100).toFixed(0)}%)` : ''}`; }
     return '측면 자동 (공이 화면 가로로 지나가는 위치)';
   }
 
@@ -554,6 +557,7 @@
     if (out.cand && out.state === 'search') { c.strokeStyle = '#ffe45c'; c.beginPath(); c.arc(out.cand.cx, out.cand.cy, out.cand.r + 3, 0, 7); c.stroke(); }
     if (out.rest) { c.strokeStyle = out.state === 'ready' ? '#5fd39a' : 'rgba(95,211,154,.5)'; c.beginPath(); c.arc(out.rest.cx, out.rest.cy, out.rest.r + 4, 0, 7); c.stroke(); }
     for (const p of out.track || []) { c.strokeStyle = p.mk ? '#ff6b6b' : '#ffb454'; c.beginPath(); c.arc(p.u, p.v, p.r, 0, 7); c.stroke(); }
+    if (cnv.id === 'preview') matDraw(c, out);
     const dd = (cnv.id === 'preview' ? camDet : vidDet);
     if (out.state === 'search' && dd && S().diag) { // 진단: 공 후보에서 탈락한 이유
       c.font = '10px sans-serif'; c.lineWidth = 1;
@@ -665,7 +669,7 @@
       const f = camProc.grab(src, sw, sh); f.t = t; camLast = f;
       if (CAL.on) { overlay($('preview'), camProc, { state: '보정', track: [], thr: 0, msg: CAL.msg }, $('camMsg')); return; }
       const out = camDet.process(f);
-      learnSize(camDet);
+      learnSize(camDet); matAuto(f, out);
       n++;
       if (n % 2 === 0 || out.state === 'track') overlay($('preview'), camProc, out, $('camMsg'));
       const now = performance.now();
@@ -748,6 +752,52 @@
   // ---------- 카메라 각도 보정 (두 공) ----------
   // ① 타격 위치의 공, ② 타깃 방향으로 1~2m 앞에 놓은 공(둘 다 바닥에)을 차례로 탭 → 두 공의 3D 위치로 타깃 방향·카메라 숙임 계산
   let camLast = null;
+  // ---------- 매트로 카메라 각도 맞추기 ----------
+  // 매트 테두리 직선 → 바닥 위 서로 직각인 두 방향 → 카메라 방위·숙임·기울기. 공을 지나는 예상 출발선을 화면에 그림
+  const MAT = { est: null, lockT: null };
+  function matRun(f, ball, manual) {
+    if (!f) return null;
+    const k = camDet ? camDet.o.kFocal : (+$('sKf').value || 0.785);
+    const est = MatPose.estimate(f, { fpx: k * f.w, ball, side: true, pitch: S().pitch });
+    if (!est.ok || est.conf < 0.45) {
+      if (manual) $('camMsg').textContent = `매트 테두리로 각도를 계산하지 못했습니다: ${est.ok ? '테두리가 너무 짧거나 적음' : est.why} — 카메라를 15cm 이상 높이고 약간 내려다보게 해서 매트 모서리·테두리가 보이게 하세요`;
+      if (manual) MAT.est = est.ok ? null : null;
+      return null;
+    }
+    MAT.est = est; MAT.ball = ball ? { cx: ball.cx, cy: ball.cy } : null; MAT.w = f.w; MAT.h = f.h;
+    $('sMatM').value = JSON.stringify(est.M.map(r => r.map(x => +x.toFixed(5)))); $('sMatM').dispatchEvent(new Event('change'));
+    if (manual && $('sCamMode').value !== 'mat') { $('sCamMode').value = 'mat'; $('sCamMode').dispatchEvent(new Event('change')); }
+    detOpts(); $('poseInfo').textContent = poseText(); $('matSwap').style.display = '';
+    if (manual) $('camMsg').textContent = `매트로 각도 계산: 방위 ${est.phi.toFixed(0)}°(−90=측면·0=후방), 숙임 ${est.pitch.toFixed(0)}°, 기울기 ${est.roll.toFixed(1)}° — 초록 점선이 공이 나갈 기준선입니다. 방향이 90° 틀리면 '90° 바꾸기'`;
+    return est;
+  }
+  // 공을 새로 잡을 때마다(매트 기준 모드) 다시 계산 — 카메라를 옮겨도 따라감
+  function matAuto(f, out) {
+    if (S().camMode !== 'mat' || out.state !== 'ready' || !out.rest || MAT.lockT === out.rest.t) return;
+    MAT.lockT = out.rest.t;
+    matRun(f, out.rest, false);
+  }
+  $('matBtn').onclick = () => { const b = camDet && camDet.rest && camDet.state !== 'search' ? camDet.rest : null; matRun(camLast, b, true); };
+  $('matSwap').onclick = () => {
+    // 타깃 방향 ↔ 옆 방향(90° 회전): 새 타깃 = 옛 오른쪽
+    let M; try { M = JSON.parse($('sMatM').value); } catch (e) { return; }
+    const [rt, tg, up] = M, nt = rt, nr = [nt[1] * up[2] - nt[2] * up[1], nt[2] * up[0] - nt[0] * up[2], nt[0] * up[1] - nt[1] * up[0]];
+    $('sMatM').value = JSON.stringify([nr, nt, up]); $('sMatM').dispatchEvent(new Event('change'));
+    if (MAT.est) { const t = MAT.est.tLines; MAT.est.tLines = MAT.est.lLines; MAT.est.lLines = t; MAT.est.vpT = [MAT.est.fpx * nt[0] + MAT.w / 2 * nt[2], MAT.est.fpx * nt[1] + MAT.h / 2 * nt[2], nt[2]]; }
+    detOpts(); $('poseInfo').textContent = poseText();
+  };
+  function matDraw(c, out) {
+    if (S().camMode !== 'mat' || !MAT.est) return;
+    const e = MAT.est;
+    c.lineWidth = 3;
+    for (const [ls, col] of [[e.tLines, '#ffe45c'], [e.lLines, '#7fd6ff']]) { c.strokeStyle = col; for (const L of ls) { c.beginPath(); c.moveTo(L.a[0], L.a[1]); c.lineTo(L.b[0], L.b[1]); c.stroke(); } }
+    const b = out && out.rest ? out.rest : MAT.ball;
+    if (b) {
+      const [p, q] = MatPose.targetLine(e, b.cx, b.cy, c.canvas.width, c.canvas.height);
+      c.strokeStyle = '#5fd39a'; c.lineWidth = 2; c.setLineDash([10, 6]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); c.setLineDash([]);
+    }
+  }
+
   const CAL = { on: false, pts: [], msg: '' };
   function calStart() {
     if (!camRun || !camLast) { camWarn('카메라를 먼저 시작하세요.'); return; }
@@ -876,7 +926,7 @@
     camLast = { gray, w, h, t };
     if (CAL.on) { camProc.put(gray, w, h); overlay($('preview'), camProc, { state: '보정', track: [], thr: 0, msg: CAL.msg }, $('camMsg')); return; }
     const out = camDet.process({ gray, w, h, t });
-    learnSize(camDet);
+    learnSize(camDet); matAuto(camLast, out);
     NATIVE.n++;
     if (NATIVE.n % 2 === 0 || out.state === 'track') { camProc.put(gray, w, h); overlay($('preview'), camProc, out, $('camMsg')); }
     const now = performance.now();
