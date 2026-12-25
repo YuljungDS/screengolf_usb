@@ -124,6 +124,10 @@ class MainActivity : AppCompatActivity() {
     private val camPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         pendingPermission?.let { if (ok) it.grant(it.resources) else it.deny() }
         pendingPermission = null
+        if (pendingPhoneStart) {
+            pendingPhoneStart = false
+            if (ok) { sendPhones(); startPhone() } else sendPhoneStatus(JSONObject().put("type", "status").put("phone", true).put("state", "error").put("msg", "휴대폰 카메라를 쓰려면 '카메라' 권한이 필요합니다"))
+        }
         if (pendingUsbStart) {
             pendingUsbStart = false
             if (ok) startCamera()
@@ -214,6 +218,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         wantRun = false
+        safe { phone.stop() }
         safe { helper?.release() }
         helper = null
         safe { port?.close() }
@@ -255,7 +260,15 @@ class MainActivity : AppCompatActivity() {
         }
         val m = try { JSONObject(s) } catch (e: Exception) { return }
         when (m.optString("cmd")) {
-            "hello", "list" -> sendStatus(null)
+            "hello", "list" -> { sendStatus(null); sendPhones() }
+            "phoneStart" -> {
+                stopCamera(quiet = true)
+                pendingPhone = m
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    pendingPhoneStart = true
+                    camPermission.launch(Manifest.permission.CAMERA)
+                } else startPhone()
+            }
             "start" -> {
                 reqW = m.optInt("width", 640)
                 reqH = m.optInt("height", 480)
@@ -263,13 +276,15 @@ class MainActivity : AppCompatActivity() {
                 reqType = m.optInt("type", -1)   // -1 = 형식 상관없음(빠른 쪽), 7 = MJPEG, 5 = YUYV
                 reqAuto = m.optBoolean("auto", false) // 최고 fps 모드 자동 선택
                 procW = m.optInt("procW", 480).coerceIn(160, 1280)
+                phone.stop()
                 startCamera()
             }
-            "stop" -> stopCamera()
+            "stop" -> { phone.stop(); stopCamera() }
             "save" -> saveImage(m.optString("name", "screengolf.png"), m.optString("data"))
             "exposure" -> {
                 expReq = m
-                if (state == "open") camExec { applyExposure() } else sendExposure(JSONObject().put("pending", true))
+                if (phone.running) phone.setExposure(m) { sendExposure(it) }
+                else if (state == "open") camExec { applyExposure() } else sendExposure(JSONObject().put("pending", true))
             }
         }
     }
@@ -459,7 +474,8 @@ class MainActivity : AppCompatActivity() {
         }, 8000)
     }
 
-    private fun stopCamera() {
+    private fun stopCamera(quiet: Boolean = false) {
+        if (quiet && state != "open" && state != "opening") { wantRun = false; return }
         wantRun = false
         selectPending = false
         openPending = false
@@ -674,6 +690,45 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        inFlight.incrementAndGet()
+        main.post {
+            try {
+                if (binaryOk) p.postMessage(WebMessageCompat(out))
+                else p.postMessage(WebMessageCompat("b64:" + Base64.encodeToString(out, Base64.NO_WRAP)))
+            } catch (e: Exception) {
+                inFlight.decrementAndGet()
+                Log.w(TAG, "postMessage failed", e)
+            }
+        }
+    }
+
+    // ---------- 휴대폰 내장 카메라(Camera2, 고속 120/240fps 포함) ----------
+    private var pendingPhone: JSONObject? = null
+    private var pendingPhoneStart = false
+    private val phone by lazy {
+        PhoneCam(this,
+            canSend = { port != null && inFlight.get() < MAX_IN_FLIGHT },
+            emit = { out -> postFrame(out) },
+            status = { o -> sendPhoneStatus(o) })
+    }
+    private fun startPhone() {
+        val m = pendingPhone ?: return
+        inFlight.set(0)
+        phone.start(m.optString("id", "0"), m.optInt("width", 1280), m.optInt("height", 720), m.optInt("fps", 30),
+            m.optBoolean("hs", false), m.optInt("procW", 480).coerceIn(160, 1280), m.optInt("rot", 0))
+    }
+    private fun sendPhones() {
+        val cams = try { phone.list() } catch (e: Throwable) { JSONArray() }
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        val text = JSONObject().put("type", "phones").put("cams", cams).put("granted", granted).toString()
+        main.post { safe { port?.postMessage(WebMessageCompat(text)) } }
+    }
+    private fun sendPhoneStatus(o: JSONObject) {
+        val text = o.toString()
+        main.post { safe { port?.postMessage(WebMessageCompat(text)) } }
+    }
+    private fun postFrame(out: ByteArray) {
+        val p = port ?: return
         inFlight.incrementAndGet()
         main.post {
             try {

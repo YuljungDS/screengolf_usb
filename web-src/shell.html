@@ -70,7 +70,7 @@ h3{font-size:13px;margin:14px 0 6px;color:var(--acc2)}
 </style>
 </head>
 <body>
-<header><h1>⛳ 폰 스크린골프 <b>Tracker</b> <span style="font-size:10px;font-weight:600;color:var(--mut,#8aa);margin-left:4px">v0.16</span> <span id="appBadge" style="display:none;font-size:10px;font-weight:600;color:#0b1510;background:var(--acc2);padding:2px 6px;border-radius:6px;vertical-align:middle">APP</span></h1><span id="chip">대기</span></header>
+<header><h1>⛳ 폰 스크린골프 <b>Tracker</b> <span style="font-size:10px;font-weight:600;color:var(--mut,#8aa);margin-left:4px">v0.17</span> <span id="appBadge" style="display:none;font-size:10px;font-weight:600;color:#0b1510;background:var(--acc2);padding:2px 6px;border-radius:6px;vertical-align:middle">APP</span></h1><span id="chip">대기</span></header>
 <div class="wrap">
   <div id="stage">
     <canvas id="field"></canvas>
@@ -92,6 +92,7 @@ h3{font-size:13px;margin:14px 0 6px;color:var(--acc2)}
       <div class="row"><select id="camSel" style="flex:1"><option value="">카메라 선택…</option></select><button class="ghost" id="camRefresh">↻</button></div>
       <div class="row"><select id="camRes"><option value="640x480">640×480</option><option value="1280x720">1280×720</option><option value="320x240">320×240</option></select>
         <select id="camFps"><option>60</option><option selected>120</option><option>240</option><option>30</option></select><span id="camFpsL" style="color:var(--mute);font-size:12px">fps 요청</span>
+        <select id="camRot" style="display:none" title="휴대폰 카메라 영상 회전"><option value="0">가로(그대로)</option><option value="90">↻ 90°</option><option value="180">180°</option><option value="270">↺ 90°</option></select>
         <button class="primary" id="camStart" style="margin-left:auto">카메라 시작</button></div>
       <canvas id="preview" width="480" height="360"></canvas>
       <div class="msg" id="camMsg">카메라를 시작하세요.</div>

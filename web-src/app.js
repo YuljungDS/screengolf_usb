@@ -589,18 +589,32 @@
   // ---------- 실시간 카메라 ----------
   let camStream = null, camDet = null, camProc = makeProc(), camRun = false, camVideo = null;
   const camWarn = t => { const w = $('camWarn'); w.style.display = t ? 'block' : 'none'; w.innerHTML = t || ''; };
+  // 카메라 목록
+  //  · 앱 안: USB 카메라(UVC) + 휴대폰 내장 카메라(앱이 Camera2로 직접 엶 — 후면/전면, 고속 120·240fps)
+  //  · 브라우저: 권한 전에는 장치 이름·개수가 안 나오는 경우가 많음(전면 하나만 보이는 원인) → '후면/전면(자동)' 항목을 늘 넣고, 권한 후 다시 읽음
+  const phoneMaxFps = c => Math.max(0, ...(c.modes || []).map(m => m.fps));
   async function listCams() {
-    try {
-      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-      const sel = $('camSel'), prev = sel.value;
-      sel.innerHTML = (devs.length || NATIVE.port) ? '' : '<option value="">카메라 없음</option>';
-      if (NATIVE.port) { const o = document.createElement('option'); o.value = '__uvc__'; o.textContent = '🔌 USB 카메라 (앱 내장 UVC 드라이버)'; sel.appendChild(o); }
-      devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || `카메라 ${i + 1}`; if (/usb|uvc|external|외부/i.test(d.label)) o.textContent += ' (USB)'; sel.appendChild(o); });
-      if (prev) sel.value = prev;
-      const usb = devs.find(d => /usb|uvc|external/i.test(d.label));
-      if (usb && !prev) sel.value = usb.deviceId;
-      if (NATIVE.port && (!prev || prev === '__uvc__')) sel.value = '__uvc__';
-    } catch (e) { if (NATIVE.port) $('camSel').innerHTML = '<option value="__uvc__">🔌 USB 카메라 (앱 내장 UVC 드라이버)</option>'; }
+    const sel = $('camSel'), prev = sel.value || (() => { try { return localStorage.getItem('psg-camsel') || ''; } catch (e) { return ''; } })();
+    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+    sel.innerHTML = '';
+    if (NATIVE.port) add('__uvc__', `🔌 USB 카메라 (앱 내장 UVC 드라이버)${NATIVE.usb === false ? ' — 연결 안 됨' : ''}`);
+    const phones = NATIVE.phones || [];
+    phones.forEach(c => { const mx = phoneMaxFps(c); add('__phone__:' + c.id, `📱 ${c.label} (앱)${mx > 60 ? ` — 고속 최대 ${mx}fps` : ` — 최대 ${mx || 30}fps`}`); });
+    let devs = [];
+    if (!phones.length) {
+      try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { devs = []; }
+      if (navigator.mediaDevices?.getUserMedia) { add('__env__', '📷 후면 카메라 (자동)'); add('__user__', '🤳 전면 카메라 (자동)'); }
+      devs.forEach((d, i) => { if (!d.deviceId) return; let t = d.label || `카메라 ${i + 1}`; if (/usb|uvc|external|외부/i.test(d.label)) t += ' (USB)'; add(d.deviceId, t); });
+    }
+    if (!sel.options.length) add('', '카메라 없음');
+    const has = v => [...sel.options].some(o => o.value === v);
+    const usb = devs.find(d => /usb|uvc|external/i.test(d.label));
+    const back = phones.find(c => c.facing === 'back');
+    if (prev && has(prev) && !(prev === '__uvc__' && NATIVE.usb === false && back)) sel.value = prev; // USB가 안 꽂혀 있으면 후면 카메라로
+    else if (NATIVE.port && NATIVE.usb !== false) sel.value = '__uvc__';
+    else if (back) sel.value = '__phone__:' + back.id;
+    else if (usb) sel.value = usb.deviceId;
+    else if (has('__env__')) sel.value = '__env__';
     onCamSel();
   }
   $('camRefresh').onclick = () => { if (NATIVE.port) NATIVE.send({ cmd: 'list' }); listCams(); };
@@ -629,29 +643,51 @@
     const mx = top.length ? top[0].fps : 0;
     $('camModes').textContent = `카메라가 알려준 최고 속도: ${top.map(m => `${m.w}×${m.h} ${m.fps}fps(${tn(m.type)})`).join(' · ')}${mx <= 120 ? ' — ※ 이 카메라는 120fps보다 빠른 모드를 알려주지 않습니다(판매 표기와 다를 수 있음)' : ''} — 고속 모드는 해상도가 낮아 공이 작게 찍힘: 공 지름이 20px 미만이면 못 찾을 수 있으니 카메라를 더 가까이 두거나 한 단계 큰 해상도(예: 640×480)를 쓰세요`;
   }
+  const phoneSel = () => { const v = $('camSel').value; return v.startsWith('__phone__:') ? (NATIVE.phones || []).find(c => c.id === v.slice(10)) || null : null; };
+  // 휴대폰 카메라 모드: 고속(제한된 고속 캡처, 120/240fps 등) 먼저, 그다음 일반
+  function phoneOptions(c) {
+    const ms = (c.modes || []).slice().sort((p, q) => (q.hs - p.hs) || q.fps - p.fps || p.w * p.h - q.w * q.h);
+    if (!ms.length) return '<option value="1280x720@30@0">1280×720 · 30fps</option>';
+    return ms.map(m => `<option value="${m.w}x${m.h}@${m.fps}@${m.hs ? 1 : 0}">${m.w}×${m.h} · ${m.fps}fps${m.hs ? ' (고속·슈퍼슬로우)' : ''}</option>`).join('');
+  }
   function onCamSel() {
     showModes();
-    const uvc = $('camSel').value === '__uvc__';
-    $('camFps').style.display = uvc ? 'none' : ''; $('camFpsL').style.display = uvc ? 'none' : '';
-    const want = uvc ? uvcOptions() : WEB_RES;
-    if ($('camRes').dataset.mode !== (uvc ? 'u' + want.length : 'w')) {
-      let prev = $('camRes').value; if (uvc) { try { prev = localStorage.getItem('psg-camres') || prev; } catch (e) { } }
-      $('camRes').innerHTML = want; $('camRes').dataset.mode = uvc ? 'u' + want.length : 'w';
+    const v = $('camSel').value, uvc = v === '__uvc__', ph = phoneSel();
+    try { if (v) localStorage.setItem('psg-camsel', v); } catch (e) { }
+    $('camFps').style.display = uvc || ph ? 'none' : ''; $('camFpsL').style.display = uvc || ph ? 'none' : '';
+    $('camRot').style.display = ph ? '' : 'none';
+    const want = uvc ? uvcOptions() : ph ? phoneOptions(ph) : WEB_RES;
+    const key = uvc ? 'u' + want.length : ph ? 'p' + ph.id + ':' + want.length : 'w';
+    if ($('camRes').dataset.mode !== key) {
+      const sk = ph ? 'psg-camres-p' + ph.id : 'psg-camres';
+      let prev = $('camRes').value; if (uvc || ph) { try { prev = localStorage.getItem(sk) || prev; } catch (e) { } }
+      $('camRes').innerHTML = want; $('camRes').dataset.mode = key;
       if ([...$('camRes').options].some(o => o.value === prev)) $('camRes').value = prev;
+      else if (ph) { const o = [...$('camRes').options].find(o => /@240@1$/.test(o.value)) || [...$('camRes').options].find(o => /@1$/.test(o.value)); if (o) $('camRes').value = o.value; }
+    }
+    if (ph) {
+      const mx = phoneMaxFps(ph), hs = (ph.modes || []).some(m => m.hs);
+      $('camModes').textContent = hs ? `${ph.label}: 고속(슈퍼슬로우) 모드 최대 ${mx}fps 지원 — 고속 모드는 노출이 짧아 실내에서는 어두울 수 있습니다. 밝은 곳에서 쓰세요.` : `${ph.label}: 이 휴대폰은 앱에 고속(120fps 이상) 촬영 모드를 열어 주지 않습니다(최대 ${mx}fps). 기본 카메라 앱의 슈퍼슬로우는 제조사 전용 기능이라 다른 앱에서 못 쓰는 경우가 많습니다 — 슬로모션 영상을 찍어 '영상 분석' 탭에 넣으세요.`;
     }
   }
   $('camSel').onchange = onCamSel;
-  $('camRes').addEventListener('change', () => { if ($('camSel').value === '__uvc__') try { localStorage.setItem('psg-camres', $('camRes').value); } catch (e) { } });
+  $('camRes').addEventListener('change', () => { const ph = phoneSel(); if ($('camSel').value === '__uvc__' || ph) try { localStorage.setItem(ph ? 'psg-camres-p' + ph.id : 'psg-camres', $('camRes').value); } catch (e) { } });
+  $('camRot').addEventListener('change', () => { try { localStorage.setItem('psg-camrot', $('camRot').value); } catch (e) { } });
+  try { const r = localStorage.getItem('psg-camrot'); if (r != null) $('camRot').value = r; } catch (e) { }
   $('camStart').onclick = async () => {
     if (camRun) return stopCam();
     camWarn('');
     if ($('camSel').value === '__uvc__') return startNative();
+    if (phoneSel()) return startPhone();
     if (!navigator.mediaDevices?.getUserMedia) { camWarn('이 환경에서는 카메라를 쓸 수 없습니다. <b>HTTPS 주소</b>(또는 localhost)로 연 페이지에서만 카메라가 동작합니다. 미리보기 창 안에서는 카메라가 차단되니, 아래 안내대로 휴대폰 브라우저에서 직접 여세요.'); return; }
     const [w, h] = $('camRes').value.split('x').map(Number);
     const fps = +$('camFps').value;
-    const id = $('camSel').value;
+    const id = $('camSel').value, facing = id === '__env__' ? 'environment' : id === '__user__' ? 'user' : null;
+    const vc = { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: fps } };
+    if (facing) vc.facingMode = { exact: facing }; else if (id) vc.deviceId = { exact: id };
     try {
-      camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: id ? { exact: id } : undefined, width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: fps } } });
+      try { camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: vc }); }
+      catch (e1) { if (!facing || e1.name === 'NotAllowedError') throw e1; vc.facingMode = { ideal: facing }; camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: vc }); }
     } catch (e) {
       let inFrame = false; try { inFrame = window.top !== window; } catch (x) { inFrame = true; }
       camWarn(`카메라를 열 수 없습니다: <b>${e.name}</b> ${e.message || ''}<br>${inFrame ? '· <b>지금은 미리보기 창 안이라 카메라가 차단됩니다.</b> HTML 파일을 HTTPS 주소로 올려 휴대폰 Chrome에서 직접 여세요.<br>' : ''}· 권한을 허용했는지 확인하세요.<br>· USB 카메라가 목록에 없다면, 이 휴대폰의 Android가 외부 USB 카메라를 브라우저에 노출하지 않는 경우입니다(제조사별 선택 기능). 이때는 <b>폰 스크린골프 안드로이드 앱</b>으로 열거나, <b>영상 분석</b> 탭(촬영한 영상)을 쓰세요.`);
@@ -692,7 +728,7 @@
       else { const loop = () => { if (!camRun) return; handle(camVideo, camVideo.videoWidth, camVideo.videoHeight, performance.now() / 1000); requestAnimationFrame(loop); }; loop(); }
     }
   };
-  function stopCam() { if (NATIVE.run) { NATIVE.send({ cmd: 'stop' }); NATIVE.run = false; } camRun = false; camStream?.getTracks().forEach(t => t.stop()); camStream = null; $('camStart').textContent = '카메라 시작'; chip('대기'); }
+  function stopCam() { if (NATIVE.run) { NATIVE.send({ cmd: 'stop' }); NATIVE.run = false; NATIVE.kind = ''; } camRun = false; camStream?.getTracks().forEach(t => t.stop()); camStream = null; $('camStart').textContent = '카메라 시작'; chip('대기'); }
   $('camReset').onclick = () => { if (camDet) { camDet.seed = null; camDet.reset(); } };
   $('preview').addEventListener('click', e => {
     const r = e.target.getBoundingClientRect();
@@ -831,7 +867,7 @@
   sizeInfo();
   }
   $('calBtn').onclick = () => CAL.on ? calEnd('보정을 취소했습니다') : calStart();
-  if (navigator.mediaDevices?.enumerateDevices) listCams();
+  setTimeout(listCams, 0); // NATIVE 선언 뒤에 실행
 
   // ---------- 안드로이드 앱(USB/UVC 네이티브 드라이버) 브리지 ----------
   // 앱(ScreenGolf APK)이 USB 카메라를 직접 열고, 그레이 프레임을 WebMessagePort로 보내준다.
@@ -854,7 +890,11 @@
       let m; try { m = JSON.parse(d); } catch (e) { return; }
       if (m.type === 'exposure') { onExposure(m); return; }
       if (m.type === 'saved') { $('camMsg').textContent = m.error ? `저장 실패: ${m.error}` : `저장했습니다: ${m.path} — 이 사진을 Claude 대화창에 올려 주세요`; return; }
+      if (m.type === 'phones') { NATIVE.phones = Array.isArray(m.cams) ? m.cams : []; listCams(); return; }
+      if (m.type === 'status' && m.phone) { onPhoneStatus(m); return; }
       if (m.type === 'status') {
+        if ('device' in m) { const u = NATIVE.usb; NATIVE.usb = !!m.device; if (u !== NATIVE.usb && NATIVE.kind !== 'phone') listCams(); }
+        if (NATIVE.kind === 'phone') { if (Array.isArray(m.modes) && m.modes.length) NATIVE.modes = m.modes; return; } // 휴대폰 카메라 사용 중: USB 상태는 목록만 갱신
         if (m.modeFps) NATIVE.modeFps = m.modeFps;
         if (Array.isArray(m.sizes) && m.sizes.length) NATIVE.sizes = m.sizes;
         if (Array.isArray(m.modes) && m.modes.length) { NATIVE.modes = m.modes; try { localStorage.setItem('psg-uvc-modes', JSON.stringify(m.modes)); } catch (e) { } }
@@ -871,7 +911,29 @@
     }
     if (d instanceof ArrayBuffer) nativeFrame(d);
   }
+  function onPhoneStatus(m) {
+    if (NATIVE.kind !== 'phone') return;
+    if (m.modeFps) NATIVE.modeFps = m.modeFps;
+    NATIVE.info = `📱 ${m.device || '휴대폰 카메라'}${m.camSize ? ' · ' + m.camSize.replace('x', '×') : ''}${m.modeType ? ' ' + m.modeType : ''}${m.modeFps ? ` · 카메라 설정 ${m.modeFps}fps` : ''}${m.fps ? ` · 폰 수신 ${m.fps.toFixed(0)}fps` : ''}${m.drops ? ` · 버림 ${m.drops}` : ''}`;
+    if (!NATIVE.n) $('camInfo').textContent = NATIVE.info;
+    if (m.msg) $('camMsg').textContent = m.msg;
+    if (m.state === 'error') { camWarn(m.msg); chip('휴대폰 카메라 오류', 'err'); NATIVE.run = false; camRun = false; NATIVE.kind = ''; $('camStart').textContent = '카메라 시작'; }
+    if (m.state === 'open' && NATIVE.run && !NATIVE.expSent) { NATIVE.expSent = true; if (S().exp !== 'auto') sendExposure(); }
+  }
+  // 휴대폰 내장 카메라(앱): 후면/전면, 고속 120·240fps. 시각은 센서 촬영 시각(정확) — 프레임 번호 자리에 −1
+  function startPhone() {
+    const c = phoneSel(); if (!c) return;
+    const [wh, fpsS, hsS] = $('camRes').value.split('@'); const [w, h] = wh.split('x').map(Number);
+    camDet = new Detector.ShotDetector({}); detOpts(camDet);
+    NATIVE.ts = null; NATIVE.t0 = null; NATIVE.n = 0; NATIVE.tf = performance.now(); NATIVE.expSent = false; NATIVE.modeFps = +fpsS || 30;
+    NATIVE.run = true; NATIVE.kind = 'phone'; camRun = true;
+    // 셔터: 휴대폰 카메라는 롤링 셔터 → 기본값(롤링, 행 읽기 시간 자동 학습) 그대로
+    $('camStart').textContent = '정지'; chip('휴대폰 카메라 연결 중', 'live');
+    $('camMsg').textContent = `${c.label} 여는 중… (${w}×${h} · ${fpsS}fps${hsS === '1' ? ' 고속' : ''})`;
+    NATIVE.send({ cmd: 'phoneStart', id: c.id, width: w, height: h, fps: +fpsS || 30, hs: hsS === '1', procW: S().proc, rot: +$('camRot').value || 0 });
+  }
   function startNative() {
+    NATIVE.kind = 'usb';
     const rv = $('camRes').value, auto = rv === 'auto';
     const [wh, fpsS, typeS] = rv.split('@'); const [w, h] = (auto ? '640x480' : wh).split('x').map(Number);
     camDet = new Detector.ShotDetector({}); detOpts(camDet);
@@ -922,7 +984,9 @@
     if (buf.byteLength < hdr + w * h) return;
     const seq = hdr === 16 ? dv.getInt32(12, true) : null;
     const gray = new Uint8Array(buf, hdr, w * h);
-    const t = $('sTsFix').value === '1' ? smoothT(tNs / 1e9, seq) : tNs / 1e9;
+    let t;
+    if (seq != null && seq < 0) { if (NATIVE.t0 == null) NATIVE.t0 = tNs; t = (tNs - NATIVE.t0) / 1e9; } // 휴대폰 카메라: 센서 촬영 시각 그대로(보정 불필요)
+    else t = $('sTsFix').value === '1' ? smoothT(tNs / 1e9, seq) : tNs / 1e9;
     camLast = { gray, w, h, t };
     if (CAL.on) { camProc.put(gray, w, h); overlay($('preview'), camProc, { state: '보정', track: [], thr: 0, msg: CAL.msg }, $('camMsg')); return; }
     const out = camDet.process({ gray, w, h, t });
@@ -933,9 +997,9 @@
     if (now - NATIVE.tf > 1000) {
       const fps = NATIVE.n * 1000 / (now - NATIVE.tf); NATIVE.n = 0; NATIVE.tf = now;
       $('camInfo').textContent = `${NATIVE.info} · 웹앱 처리 ${w}×${h} @ ${fps.toFixed(0)} fps${NATIVE.ts?.dt ? ` · 프레임간격 ${(NATIVE.ts.dt * 1000).toFixed(1)} ms` : ''}`;
-      if (fps > 0 && chipEl().textContent.startsWith('USB 카메라 연결')) chip('USB 카메라 실행 중', 'live');
+      if (fps > 0 && / 연결 중$/.test(chipEl().textContent)) chip(NATIVE.kind === 'phone' ? '휴대폰 카메라 실행 중' : 'USB 카메라 실행 중', 'live');
     }
-    if (out.shot) fromDetector(out.shot, 'USB');
+    if (out.shot) fromDetector(out.shot, NATIVE.kind === 'phone' ? '폰카메라' : 'USB');
   }
   const chipEl = () => $('chip');
 
